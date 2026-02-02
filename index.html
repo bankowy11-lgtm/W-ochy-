@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skaner Win Włoskich</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiU2thbmVyIFdpbiBXxYJvc2tpY2giLCJzaG9ydF9uYW1lIjoiV2luZVNjYW4iLCJzdGFydF91cmwiOiIuIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiIzJEMUIzRCIsInRoZW1lX2NvbG9yIjoiIzJEMUIzRCIsImljb25zIjpbeyJzcmMiOiJkYXRhOmltYWdlL3N2Zyt4bWw7YmFzZTY0LFBITjJaeUIzYVdSMGFEMGlNVEk0SWlCb1pXbG5hSFE5SWpFeU9DSWdlRzFzYm5NOUltaDBkSEE2THk5M2QzY3Vkek11YjNKbkx6SXdNREF2YzNabklqNDhjbVZqZENCM2FXUjBhRDBpTVRJNElpQm9aV2xuYUhROUlqRXlPQ0lnWm1sc2JEMGlJek5ETWtReE55SXZQand2YzNablBnPT0iLCJzaXplcyI6IjUxMng1MTIiLCJ0eXBlIjoiaW1hZ2Uvc3ZnK3htbCJ9XX0=">
+    <style>
+        body {
+            background: linear-gradient(135deg, #2D1B3D 0%, #5C3D6F 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .wine-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.85) 100%);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+        .wine-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        .scanner-container {
+            border: 3px dashed #9C27B0;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Baza danych win włoskich - rozszerzona
+        const initialWineDatabase = {
+            '8004300000311': {
+                name: 'Chianti Classico DOCG',
+                producer: 'Castello di Brolio',
+                region: 'Toskania',
+                type: 'Wytrawne',
+                grapes: 'Sangiovese',
+                year: 2020,
+                alcohol: '13.5%',
+                color: '#8B0000'
+            },
+            '8000140952088': {
+                name: 'Barolo DOCG',
+                producer: 'Fontanafredda',
+                region: 'Piemont',
+                type: 'Wytrawne',
+                grapes: 'Nebbiolo',
+                year: 2018,
+                alcohol: '14%',
+                color: '#8B0000'
+            },
+            '8002915001884': {
+                name: 'Prosecco DOC',
+                producer: 'Zonin',
+                region: 'Veneto',
+                type: 'Wytrawne',
+                grapes: 'Glera',
+                year: 2022,
+                alcohol: '11%',
+                color: '#F0E68C'
+            },
+            '8033638821015': {
+                name: 'Lambrusco Emilia IGT',
+                producer: 'Cantine Riunite',
+                region: 'Emilia-Romagna',
+                type: 'Półsłodkie',
+                grapes: 'Lambrusco',
+                year: 2023,
+                alcohol: '8%',
+                color: '#8B0000'
+            },
+            '8004300000328': {
+                name: 'Brunello di Montalcino DOCG',
+                producer: 'Banfi',
+                region: 'Toskania',
+                type: 'Wytrawne',
+                grapes: 'Sangiovese Grosso',
+                year: 2017,
+                alcohol: '14.5%',
+                color: '#8B0000'
+            },
+            '8000730000106': {
+                name: 'Amarone della Valpolicella DOCG',
+                producer: 'Masi',
+                region: 'Veneto',
+                type: 'Półwytrawne',
+                grapes: 'Corvina, Rondinella',
+                year: 2016,
+                alcohol: '15%',
+                color: '#8B0000'
+            },
+            '8003625007067': {
+                name: 'Moscato d\'Asti DOCG',
+                producer: 'Martini & Rossi',
+                region: 'Piemont',
+                type: 'Słodkie',
+                grapes: 'Moscato Bianco',
+                year: 2023,
+                alcohol: '5.5%',
+                color: '#FFE4B5'
+            },
+            '8001915007367': {
+                name: 'Pinot Grigio delle Venezie DOC',
+                producer: 'Santa Margherita',
+                region: 'Veneto',
+                type: 'Wytrawne',
+                grapes: 'Pinot Grigio',
+                year: 2022,
+                alcohol: '12%',
+                color: '#F0E68C'
+            },
+            '8002915003246': {
+                name: 'Montepulciano d\'Abruzzo DOC',
+                producer: 'Umani Ronchi',
+                region: 'Abruzzo',
+                type: 'Wytrawne',
+                grapes: 'Montepulciano',
+                year: 2021,
+                alcohol: '13%',
+                color: '#8B0000'
+            },
+            '8033638821022': {
+                name: 'Asti Spumante DOCG',
+                producer: 'Cinzano',
+                region: 'Piemont',
+                type: 'Słodkie',
+                grapes: 'Moscato',
+                year: 2023,
+                alcohol: '7%',
+                color: '#FFE4B5'
+            },
+            // Dodatkowe popularne włoskie wina
+            '8000470000112': {
+                name: 'Chianti DOCG',
+                producer: 'Ruffino',
+                region: 'Toskania',
+                type: 'Wytrawne',
+                grapes: 'Sangiovese',
+                year: 2021,
+                alcohol: '13%',
+                color: '#8B0000'
+            },
+            '8002915000019': {
+                name: 'Soave DOC',
+                producer: 'Bertani',
+                region: 'Veneto',
+                type: 'Wytrawne',
+                grapes: 'Garganega',
+                year: 2022,
+                alcohol: '12.5%',
+                color: '#F0E68C'
+            },
+            '8000000000001': {
+                name: 'Primitivo di Manduria DOP',
+                producer: 'Feudi di San Marzano',
+                region: 'Apulia',
+                type: 'Wytrawne',
+                grapes: 'Primitivo',
+                year: 2020,
+                alcohol: '14%',
+                color: '#8B0000'
+            },
+            '8001234567890': {
+                name: 'Valpolicella Ripasso DOC',
+                producer: 'Allegrini',
+                region: 'Veneto',
+                type: 'Wytrawne',
+                grapes: 'Corvina',
+                year: 2019,
+                alcohol: '13.5%',
+                color: '#8B0000'
+            },
+            '8009876543210': {
+                name: 'Vermentino di Sardegna DOC',
+                producer: 'Sella & Mosca',
+                region: 'Sardynia',
+                type: 'Wytrawne',
+                grapes: 'Vermentino',
+                year: 2023,
+                alcohol: '12%',
+                color: '#F0E68C'
+            }
+        };
+        
+        // Funkcje do zarządzania bazą danych w localStorage
+        const saveWineDatabase = (db) => {
+            localStorage.setItem('wineDatabase', JSON.stringify(db));
+        };
+        
+        const loadWineDatabase = () => {
+            const saved = localStorage.getItem('wineDatabase');
+            return saved ? JSON.parse(saved) : initialWineDatabase;
+        };
+
+        function WineScannerApp() {
+            const [scanning, setScanning] = useState(false);
+            const [scannedWine, setScannedWine] = useState(null);
+            const [view, setView] = useState('home'); // 'home', 'scanner', 'database', 'manual', 'add'
+            const [searchTerm, setSearchTerm] = useState('');
+            const [manualCode, setManualCode] = useState('');
+            const [wineDatabase, setWineDatabase] = useState(loadWineDatabase());
+            const [newWine, setNewWine] = useState({
+                barcode: '',
+                name: '',
+                producer: '',
+                region: '',
+                type: 'Wytrawne',
+                grapes: '',
+                year: new Date().getFullYear(),
+                alcohol: ''
+            });
+            const scannerRef = useRef(null);
+            const html5QrCodeRef = useRef(null);
+
+            const getTypeColor = (type) => {
+                switch(type) {
+                    case 'Wytrawne': return 'bg-red-600';
+                    case 'Półwytrawne': return 'bg-orange-500';
+                    case 'Półsłodkie': return 'bg-pink-500';
+                    case 'Słodkie': return 'bg-purple-500';
+                    default: return 'bg-gray-600';
+                }
+            };
+
+            const getTypeIcon = (type) => {
+                switch(type) {
+                    case 'Wytrawne': return '🍷';
+                    case 'Półwytrawne': return '🍾';
+                    case 'Półsłodkie': return '🥂';
+                    case 'Słodkie': return '🍯';
+                    default: return '🍇';
+                }
+            };
+
+            const startScanner = async () => {
+                setView('scanner');
+                setScanning(true);
+                
+                setTimeout(() => {
+                    if (scannerRef.current && !html5QrCodeRef.current) {
+                        html5QrCodeRef.current = new Html5Qrcode("reader");
+                        
+                        html5QrCodeRef.current.start(
+                            { facingMode: "environment" },
+                            {
+                                fps: 10,
+                                qrbox: { width: 250, height: 250 }
+                            },
+                            (decodedText) => {
+                                onScanSuccess(decodedText);
+                            },
+                            (errorMessage) => {
+                                // Ignoruj błędy skanowania
+                            }
+                        ).catch(err => {
+                            console.error("Błąd kamery:", err);
+                            alert("Nie można uzyskać dostępu do kamery. Upewnij się, że udzieliłeś uprawnień.");
+                        });
+                    }
+                }, 100);
+            };
+
+            const stopScanner = () => {
+                if (html5QrCodeRef.current) {
+                    html5QrCodeRef.current.stop().then(() => {
+                        html5QrCodeRef.current = null;
+                        setScanning(false);
+                        setView('home');
+                    }).catch(err => {
+                        console.error("Błąd zatrzymania skanera:", err);
+                    });
+                }
+            };
+
+            const fetchFromOpenFoodFacts = async (barcode) => {
+                try {
+                    const response = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json`);
+                    const data = await response.json();
+                    
+                    if (data.status === 1 && data.product) {
+                        const product = data.product;
+                        
+                        // Sprawdź czy to wino
+                        const categories = product.categories_tags || [];
+                        const isWine = categories.some(cat => 
+                            cat.includes('wine') || 
+                            cat.includes('vino') || 
+                            cat.includes('vin')
+                        ) || (product.product_name && (
+                            product.product_name.toLowerCase().includes('wine') ||
+                            product.product_name.toLowerCase().includes('vino') ||
+                            product.product_name.toLowerCase().includes('chianti') ||
+                            product.product_name.toLowerCase().includes('barolo') ||
+                            product.product_name.toLowerCase().includes('prosecco')
+                        ));
+                        
+                        if (!isWine) {
+                            return null;
+                        }
+                        
+                        // Określ typ wina na podstawie danych
+                        let wineType = 'Wytrawne'; // domyślnie
+                        const productName = (product.product_name || '').toLowerCase();
+                        const ingredients = (product.ingredients_text || '').toLowerCase();
+                        
+                        if (productName.includes('dolce') || productName.includes('sweet') || 
+                            productName.includes('moscato') || productName.includes('asti')) {
+                            wineType = 'Słodkie';
+                        } else if (productName.includes('amabile') || productName.includes('semi')) {
+                            wineType = 'Półsłodkie';
+                        } else if (productName.includes('abboccato')) {
+                            wineType = 'Półwytrawne';
+                        }
+                        
+                        // Ekstrahuj kraj/region
+                        let region = 'Włochy';
+                        const origins = product.origins_tags || [];
+                        if (origins.length > 0) {
+                            const origin = origins[0].replace('en:', '').replace(/-/g, ' ');
+                            region = origin.charAt(0).toUpperCase() + origin.slice(1);
+                        }
+                        
+                        // Jeśli znamy konkretny region włoski
+                        const italianRegions = ['toscana', 'tuscany', 'piemont', 'piedmont', 'veneto', 
+                                                'sicilia', 'sicily', 'puglia', 'apulia', 'lombardia', 
+                                                'emilia', 'abruzzo', 'campania'];
+                        for (const reg of italianRegions) {
+                            if (productName.includes(reg) || ingredients.includes(reg)) {
+                                region = reg.charAt(0).toUpperCase() + reg.slice(1);
+                                break;
+                            }
+                        }
+                        
+                        return {
+                            name: product.product_name || 'Nieznane wino',
+                            producer: product.brands || 'Nieznany producent',
+                            region: region,
+                            type: wineType,
+                            grapes: product.ingredients_text ? 
+                                   product.ingredients_text.split(',')[0].trim() : 'Nieznany',
+                            year: new Date().getFullYear(),
+                            alcohol: product.alcohol ? `${product.alcohol}%` : 'Nieznana',
+                            color: wineType === 'Słodkie' || wineType === 'Półsłodkie' ? '#FFE4B5' : '#8B0000',
+                            imageUrl: product.image_url || product.image_front_url
+                        };
+                    }
+                    return null;
+                } catch (error) {
+                    console.error('Błąd Open Food Facts:', error);
+                    return null;
+                }
+            };
+
+            const onScanSuccess = async (barcode) => {
+                // Najpierw sprawdź lokalną bazę
+                let wine = wineDatabase[barcode];
+                
+                if (wine) {
+                    setScannedWine(wine);
+                    stopScanner();
+                    return;
+                }
+                
+                // Jeśli nie ma w lokalnej bazie, sprawdź Open Food Facts
+                stopScanner();
+                setView('home');
+                
+                // Pokaż ładowanie
+                const loadingWine = {
+                    name: 'Wyszukiwanie...',
+                    producer: 'Open Food Facts',
+                    region: 'Ładowanie danych...',
+                    type: 'Wytrawne',
+                    grapes: '⏳',
+                    year: new Date().getFullYear(),
+                    alcohol: '...',
+                    color: '#9C27B0'
+                };
+                setScannedWine(loadingWine);
+                
+                const fetchedWine = await fetchFromOpenFoodFacts(barcode);
+                
+                if (fetchedWine) {
+                    // Zapisz do lokalnej bazy
+                    const updatedDatabase = {
+                        ...wineDatabase,
+                        [barcode]: fetchedWine
+                    };
+                    setWineDatabase(updatedDatabase);
+                    saveWineDatabase(updatedDatabase);
+                    setScannedWine(fetchedWine);
+                } else {
+                    setScannedWine(null);
+                    if (confirm(`Nie znaleziono wina o kodzie: ${barcode}\n\nProdukt może nie być winem lub nie ma go w bazie Open Food Facts.\n\nCzy chcesz dodać to wino ręcznie?`)) {
+                        setNewWine({...newWine, barcode: barcode});
+                        setView('add');
+                    }
+                }
+            };
+
+            const searchManualCode = async () => {
+                if (!manualCode.trim()) {
+                    alert('Wprowadź kod kreskowy');
+                    return;
+                }
+                
+                const barcode = manualCode.trim();
+                
+                // Najpierw sprawdź lokalną bazę
+                let wine = wineDatabase[barcode];
+                
+                if (wine) {
+                    setScannedWine(wine);
+                    setManualCode('');
+                    setView('home');
+                    return;
+                }
+                
+                // Jeśli nie ma w lokalnej bazie, sprawdź Open Food Facts
+                setView('home');
+                setManualCode('');
+                
+                // Pokaż ładowanie
+                const loadingWine = {
+                    name: 'Wyszukiwanie w Open Food Facts...',
+                    producer: 'Proszę czekać',
+                    region: 'Pobieranie danych...',
+                    type: 'Wytrawne',
+                    grapes: '⏳',
+                    year: new Date().getFullYear(),
+                    alcohol: '...',
+                    color: '#9C27B0'
+                };
+                setScannedWine(loadingWine);
+                
+                const fetchedWine = await fetchFromOpenFoodFacts(barcode);
+                
+                if (fetchedWine) {
+                    // Zapisz do lokalnej bazy
+                    const updatedDatabase = {
+                        ...wineDatabase,
+                        [barcode]: fetchedWine
+                    };
+                    setWineDatabase(updatedDatabase);
+                    saveWineDatabase(updatedDatabase);
+                    setScannedWine(fetchedWine);
+                } else {
+                    setScannedWine(null);
+                    if (confirm(`Nie znaleziono wina o kodzie: ${barcode}\n\nProdukt może nie być winem lub nie ma go w bazie Open Food Facts.\n\nCzy chcesz dodać to wino ręcznie?`)) {
+                        setNewWine({...newWine, barcode: barcode});
+                        setView('add');
+                    }
+                }
+            };
+
+            const addNewWine = () => {
+                if (!newWine.barcode || !newWine.name || !newWine.producer) {
+                    alert('Wypełnij wymagane pola: kod kreskowy, nazwę i producenta');
+                    return;
+                }
+                
+                const updatedDatabase = {
+                    ...wineDatabase,
+                    [newWine.barcode]: {
+                        name: newWine.name,
+                        producer: newWine.producer,
+                        region: newWine.region || 'Nieznany',
+                        type: newWine.type,
+                        grapes: newWine.grapes || 'Nieznany',
+                        year: newWine.year,
+                        alcohol: newWine.alcohol || 'Nieznana',
+                        color: newWine.type === 'Słodkie' || newWine.type === 'Półsłodkie' ? '#FFE4B5' : '#8B0000'
+                    }
+                };
+                
+                setWineDatabase(updatedDatabase);
+                saveWineDatabase(updatedDatabase);
+                setScannedWine(updatedDatabase[newWine.barcode]);
+                setNewWine({
+                    barcode: '',
+                    name: '',
+                    producer: '',
+                    region: '',
+                    type: 'Wytrawne',
+                    grapes: '',
+                    year: new Date().getFullYear(),
+                    alcohol: ''
+                });
+                setView('home');
+                alert('Wino zostało dodane do bazy danych!');
+            };
+
+            const filteredWines = Object.entries(wineDatabase).filter(([barcode, wine]) =>
+                wine.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                wine.producer.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                wine.region.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+
+            return (
+                <div className="min-h-screen pb-20">
+                    {/* Header */}
+                    <div className="bg-gradient-to-r from-purple-900 to-indigo-900 text-white p-6 shadow-2xl">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="text-4xl">🍷</div>
+                                <div>
+                                    <h1 className="text-2xl font-bold">Skaner Win</h1>
+                                    <p className="text-purple-200 text-sm">Wina włoskie</p>
+                                </div>
+                            </div>
+                            <div className="text-right">
+                                <div className="text-sm text-purple-200">Baza danych</div>
+                                <div className="text-xl font-bold">{Object.keys(wineDatabase).length} win</div>
+                                <div className="text-xs text-purple-300 mt-1">+ Open Food Facts</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Main Content */}
+                    <div className="p-4">
+                        {view === 'home' && (
+                            <div className="space-y-6">
+                                {/* Action Buttons */}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <button
+                                        onClick={startScanner}
+                                        className="bg-gradient-to-br from-purple-600 to-pink-600 text-white p-6 rounded-2xl shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all"
+                                    >
+                                        <div className="text-4xl mb-2">📱</div>
+                                        <div className="font-bold text-lg">Skanuj kod</div>
+                                        <div className="text-xs opacity-90">Zeskanuj butelkę</div>
+                                    </button>
+                                    
+                                    <button
+                                        onClick={() => setView('manual')}
+                                        className="bg-gradient-to-br from-green-600 to-emerald-600 text-white p-6 rounded-2xl shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all"
+                                    >
+                                        <div className="text-4xl mb-2">⌨️</div>
+                                        <div className="font-bold text-lg">Wpisz kod</div>
+                                        <div className="text-xs opacity-90">Wprowadź ręcznie</div>
+                                    </button>
+                                    
+                                    <button
+                                        onClick={() => setView('database')}
+                                        className="bg-gradient-to-br from-indigo-600 to-blue-600 text-white p-6 rounded-2xl shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all"
+                                    >
+                                        <div className="text-4xl mb-2">📚</div>
+                                        <div className="font-bold text-lg">Baza win</div>
+                                        <div className="text-xs opacity-90">Przeglądaj kolekcję</div>
+                                    </button>
+                                    
+                                    <button
+                                        onClick={() => setView('add')}
+                                        className="bg-gradient-to-br from-orange-600 to-red-600 text-white p-6 rounded-2xl shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all"
+                                    >
+                                        <div className="text-4xl mb-2">➕</div>
+                                        <div className="font-bold text-lg">Dodaj wino</div>
+                                        <div className="text-xs opacity-90">Nowa pozycja</div>
+                                    </button>
+                                </div>
+
+                                {/* Scanned Wine Display */}
+                                {scannedWine && (
+                                    <div className="wine-card rounded-2xl shadow-2xl overflow-hidden">
+                                        <div className={`${getTypeColor(scannedWine.type)} text-white p-4`}>
+                                            <div className="flex items-center justify-between">
+                                                <div className="text-3xl">{getTypeIcon(scannedWine.type)}</div>
+                                                <div className="text-right">
+                                                    <div className="text-sm opacity-90">Ostatnio zeskanowane</div>
+                                                    <div className="font-bold text-lg">{scannedWine.type}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        {scannedWine.imageUrl && (
+                                            <div className="w-full h-64 bg-gray-100 flex items-center justify-center overflow-hidden">
+                                                <img 
+                                                    src={scannedWine.imageUrl} 
+                                                    alt={scannedWine.name}
+                                                    className="max-h-full max-w-full object-contain"
+                                                />
+                                            </div>
+                                        )}
+                                        
+                                        <div className="p-6">
+                                            <h2 className="text-2xl font-bold text-gray-800 mb-2">{scannedWine.name}</h2>
+                                            <p className="text-purple-600 font-semibold mb-4">{scannedWine.producer}</p>
+                                            
+                                            <div className="grid grid-cols-2 gap-4 mb-4">
+                                                <div className="bg-purple-50 p-3 rounded-lg">
+                                                    <div className="text-xs text-gray-600">Region</div>
+                                                    <div className="font-semibold text-gray-800">{scannedWine.region}</div>
+                                                </div>
+                                                <div className="bg-purple-50 p-3 rounded-lg">
+                                                    <div className="text-xs text-gray-600">Rocznik</div>
+                                                    <div className="font-semibold text-gray-800">{scannedWine.year}</div>
+                                                </div>
+                                                <div className="bg-purple-50 p-3 rounded-lg">
+                                                    <div className="text-xs text-gray-600">Szczep</div>
+                                                    <div className="font-semibold text-gray-800">{scannedWine.grapes}</div>
+                                                </div>
+                                                <div className="bg-purple-50 p-3 rounded-lg">
+                                                    <div className="text-xs text-gray-600">Alkohol</div>
+                                                    <div className="font-semibold text-gray-800">{scannedWine.alcohol}</div>
+                                                </div>
+                                            </div>
+
+                                            <button
+                                                onClick={() => setScannedWine(null)}
+                                                className="w-full bg-gray-200 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
+                                            >
+                                                Zamknij
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Quick Stats */}
+                                <div className="grid grid-cols-4 gap-2">
+                                    {['Wytrawne', 'Półwytrawne', 'Półsłodkie', 'Słodkie'].map(type => {
+                                        const count = Object.values(wineDatabase).filter(w => w.type === type).length;
+                                        return (
+                                            <div key={type} className="bg-white rounded-xl p-3 shadow-lg text-center">
+                                                <div className="text-2xl mb-1">{getTypeIcon(type)}</div>
+                                                <div className="text-xs text-gray-600 mb-1">{type}</div>
+                                                <div className="font-bold text-purple-600">{count}</div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Open Food Facts Info */}
+                                <div className="bg-gradient-to-r from-green-50 to-blue-50 rounded-2xl p-4 border-2 border-green-200">
+                                    <div className="flex items-start gap-3">
+                                        <div className="text-3xl">🌍</div>
+                                        <div className="flex-1">
+                                            <h3 className="font-bold text-gray-800 mb-1">Open Food Facts</h3>
+                                            <p className="text-sm text-gray-600">
+                                                Aplikacja automatycznie wyszukuje informacje o winach w globalnej bazie danych Open Food Facts. 
+                                                Zeskanuj dowolne wino włoskie - jeśli nie ma go w lokalnej bazie, zostanie pobrane automatycznie!
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'scanner' && (
+                            <div className="space-y-4">
+                                <div className="scanner-container bg-black">
+                                    <div id="reader" ref={scannerRef} style={{ width: '100%' }}></div>
+                                </div>
+                                
+                                <div className="text-center text-white">
+                                    <div className="pulse text-4xl mb-2">📷</div>
+                                    <p className="font-semibold">Skieruj kamerę na kod kreskowy</p>
+                                    <p className="text-sm text-purple-200 mt-2">Kod zostanie zeskanowany automatycznie</p>
+                                </div>
+
+                                <button
+                                    onClick={stopScanner}
+                                    className="w-full bg-red-500 text-white py-4 rounded-xl font-bold shadow-lg hover:bg-red-600 transition-colors"
+                                >
+                                    Anuluj skanowanie
+                                </button>
+                            </div>
+                        )}
+
+                        {view === 'database' && (
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => setView('home')}
+                                        className="bg-white p-3 rounded-xl shadow-lg text-purple-600 font-bold"
+                                    >
+                                        ← Powrót
+                                    </button>
+                                    <input
+                                        type="text"
+                                        placeholder="Szukaj wina..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="flex-1 p-3 rounded-xl shadow-lg border-2 border-purple-200 focus:border-purple-500 outline-none"
+                                    />
+                                </div>
+
+                                <div className="space-y-3">
+                                    {filteredWines.map(([barcode, wine]) => (
+                                        <div key={barcode} className="wine-card rounded-xl shadow-lg overflow-hidden">
+                                            <div className={`${getTypeColor(wine.type)} text-white px-4 py-2 flex items-center justify-between`}>
+                                                <span className="text-xl">{getTypeIcon(wine.type)}</span>
+                                                <span className="font-semibold text-sm">{wine.type}</span>
+                                            </div>
+                                            <div className="p-4">
+                                                <h3 className="font-bold text-lg text-gray-800 mb-1">{wine.name}</h3>
+                                                <p className="text-purple-600 text-sm mb-2">{wine.producer}</p>
+                                                <div className="flex items-center justify-between text-xs text-gray-600 mb-2">
+                                                    <span>📍 {wine.region}</span>
+                                                    <span>🍇 {wine.grapes}</span>
+                                                    <span>📅 {wine.year}</span>
+                                                </div>
+                                                <div className="text-xs text-gray-500 font-mono bg-gray-100 p-2 rounded">
+                                                    Kod: {barcode}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'manual' && (
+                            <div className="space-y-4">
+                                <button
+                                    onClick={() => setView('home')}
+                                    className="bg-white p-3 rounded-xl shadow-lg text-purple-600 font-bold"
+                                >
+                                    ← Powrót
+                                </button>
+
+                                <div className="bg-white rounded-2xl shadow-2xl p-6">
+                                    <h2 className="text-2xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                                        <span className="text-3xl">⌨️</span>
+                                        Wpisz kod kreskowy
+                                    </h2>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                Kod kreskowy (EAN-13)
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={manualCode}
+                                                onChange={(e) => setManualCode(e.target.value)}
+                                                placeholder="np. 8004300000311"
+                                                className="w-full p-4 text-lg border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none font-mono"
+                                                maxLength="13"
+                                            />
+                                            <p className="text-xs text-gray-500 mt-2">
+                                                Wprowadź 13-cyfrowy kod kreskowy z butelki
+                                            </p>
+                                        </div>
+
+                                        <button
+                                            onClick={searchManualCode}
+                                            className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white py-4 rounded-xl font-bold shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all"
+                                        >
+                                            Wyszukaj wino
+                                        </button>
+
+                                        <div className="bg-purple-50 p-4 rounded-xl">
+                                            <p className="text-sm text-gray-700">
+                                                <strong>💡 Wskazówka:</strong> Kod kreskowy zazwyczaj znajduje się na tylnej etykiecie butelki, często pod oznaczeniem "EAN" lub "Barcode".
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'add' && (
+                            <div className="space-y-4">
+                                <button
+                                    onClick={() => setView('home')}
+                                    className="bg-white p-3 rounded-xl shadow-lg text-purple-600 font-bold"
+                                >
+                                    ← Powrót
+                                </button>
+
+                                <div className="bg-white rounded-2xl shadow-2xl p-6">
+                                    <h2 className="text-2xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                                        <span className="text-3xl">➕</span>
+                                        Dodaj nowe wino
+                                    </h2>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                Kod kreskowy * <span className="text-red-500">(wymagane)</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newWine.barcode}
+                                                onChange={(e) => setNewWine({...newWine, barcode: e.target.value})}
+                                                placeholder="np. 8004300000311"
+                                                className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none font-mono"
+                                                maxLength="13"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                Nazwa wina * <span className="text-red-500">(wymagane)</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newWine.name}
+                                                onChange={(e) => setNewWine({...newWine, name: e.target.value})}
+                                                placeholder="np. Chianti Classico DOCG"
+                                                className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                Producent * <span className="text-red-500">(wymagane)</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newWine.producer}
+                                                onChange={(e) => setNewWine({...newWine, producer: e.target.value})}
+                                                placeholder="np. Castello di Brolio"
+                                                className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                Typ wina *
+                                            </label>
+                                            <select
+                                                value={newWine.type}
+                                                onChange={(e) => setNewWine({...newWine, type: e.target.value})}
+                                                className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none"
+                                            >
+                                                <option value="Wytrawne">🍷 Wytrawne</option>
+                                                <option value="Półwytrawne">🍾 Półwytrawne</option>
+                                                <option value="Półsłodkie">🥂 Półsłodkie</option>
+                                                <option value="Słodkie">🍯 Słodkie</option>
+                                            </select>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                    Region
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={newWine.region}
+                                                    onChange={(e) => setNewWine({...newWine, region: e.target.value})}
+                                                    placeholder="np. Toskania"
+                                                    className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                    Rocznik
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    value={newWine.year}
+                                                    onChange={(e) => setNewWine({...newWine, year: parseInt(e.target.value)})}
+                                                    className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none"
+                                                    min="1900"
+                                                    max={new Date().getFullYear()}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                Szczepy winogron
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newWine.grapes}
+                                                onChange={(e) => setNewWine({...newWine, grapes: e.target.value})}
+                                                placeholder="np. Sangiovese"
+                                                className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                Zawartość alkoholu
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newWine.alcohol}
+                                                onChange={(e) => setNewWine({...newWine, alcohol: e.target.value})}
+                                                placeholder="np. 13.5%"
+                                                className="w-full p-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 outline-none"
+                                            />
+                                        </div>
+
+                                        <button
+                                            onClick={addNewWine}
+                                            className="w-full bg-gradient-to-r from-orange-600 to-red-600 text-white py-4 rounded-xl font-bold shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all"
+                                        >
+                                            Dodaj wino do bazy
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<WineScannerApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
